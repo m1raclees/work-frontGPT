@@ -1,102 +1,218 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Nova AI — генератор вопросов</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nova AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-    <div class="app">
-        <div class="header">
-            <div class="theme-toggle">
-                <button id="themeToggleBtn" class="theme-btn" title="Сменить тему"><i class="fas fa-moon"></i></button>
+
+<!-- ══════════════════════════════════════════
+     TOAST
+══════════════════════════════════════════ -->
+<div id="toast" class="toast"></div>
+
+<!-- ══════════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><i class="fas fa-bolt"></i></div>
+    <div>
+      <div class="brand-name">Nova AI</div>
+      <div class="brand-sub">для преподавателей</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <button class="nav-btn active" data-page="generate">
+      <i class="fas fa-wand-sparkles"></i><span>Генерация</span>
+    </button>
+    <button class="nav-btn" data-page="chat">
+      <i class="fas fa-message"></i><span>Чат</span>
+    </button>
+    <button class="nav-btn" data-page="history">
+      <i class="fas fa-clock-rotate-left"></i><span>История</span>
+    </button>
+  </nav>
+
+  <div class="sidebar-bottom">
+    <button class="theme-btn" id="themeBtn">
+      <i class="fas fa-moon" id="themeIcon"></i>
+      <span id="themeText">Тёмная тема</span>
+    </button>
+  </div>
+</aside>
+
+<!-- Overlay mobile -->
+<div class="overlay" id="overlay"></div>
+
+<!-- ══════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════ -->
+<div class="app">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="burger" id="burger"><i class="fas fa-bars"></i></button>
+    <h1 class="page-title" id="pageTitle">Генерация вопросов</h1>
+    <button class="topbar-theme" id="topbarTheme"><i class="fas fa-moon" id="topbarThemeIcon"></i></button>
+  </header>
+
+  <!-- Pages -->
+  <main class="main">
+
+    <!-- ── PAGE: GENERATE ── -->
+    <div class="page active" id="page-generate">
+      <div class="gen-layout">
+
+        <!-- LEFT: Input -->
+        <div class="card" id="inputCard">
+          <div class="card-head">
+            <span class="card-title">Материал</span>
+            <div class="word-stats" id="wordStats">0 слов</div>
+          </div>
+
+          <!-- Upload zone -->
+          <div class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" accept=".txt,.pdf,.docx" hidden />
+            <div class="drop-inner" id="dropInner">
+              <div class="drop-icon"><i class="fas fa-arrow-up-from-bracket"></i></div>
+              <div class="drop-label">Перетащите файл или <button class="link-btn" id="browseBtn">выберите</button></div>
+              <div class="drop-hint">TXT · PDF · DOCX — до 10 МБ</div>
             </div>
-            <div class="logo">
-                <div class="logo-icon"><i class="fas fa-feather-alt"></i></div>
-                <span class="logo-text">Nova AI</span>
+            <div class="file-pill" id="filePill" style="display:none">
+              <i class="fas fa-file-lines"></i>
+              <span class="file-pill-name" id="filePillName"></span>
+              <span class="file-pill-size" id="filePillSize"></span>
+              <button class="file-pill-rm" id="fileRemove"><i class="fas fa-xmark"></i></button>
             </div>
-            <div class="subtitle">Генерация вопросов для самопроверки</div>
+          </div>
+
+          <div class="divider-or">или введите текст</div>
+
+          <div class="textarea-box">
+            <textarea id="lectureText" placeholder="Вставьте текст лекции…" spellcheck="false"></textarea>
+            <div class="textarea-meta">
+              <span id="charBar" class="char-bar"><span id="charFill" class="char-fill" style="width:0%"></span></span>
+              <span id="charLabel" class="char-label">0 / 500</span>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div class="settings-row">
+            <div class="setting-group">
+              <label class="setting-label">Количество вопросов</label>
+              <div class="seg-ctrl" id="countCtrl">
+                <button class="seg active" data-val="5">5</button>
+                <button class="seg" data-val="10">10</button>
+                <button class="seg" data-val="15">15</button>
+                <button class="seg" data-val="20">20</button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label">Тип вопросов</label>
+              <div class="seg-ctrl" id="typeCtrl">
+                <button class="seg active" data-val="open">Открытые</button>
+                <button class="seg" data-val="test">Тест</button>
+                <button class="seg" data-val="mix">Смешанные</button>
+              </div>
+            </div>
+          </div>
+
+          <button class="gen-btn" id="generateBtn" disabled>
+            <i class="fas fa-wand-sparkles" id="genIcon"></i>
+            <span id="genLabel">Сгенерировать</span>
+          </button>
         </div>
 
-        <div class="columns">
-            <!-- Левая колонка: загрузка лекции -->
-            <div class="card">
-                <h2><i class="fas fa-book-open"></i> Загрузить лекцию</h2>
-                <div class="upload-zone" id="uploadZone">
-                    <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
-                    <div class="upload-title">Перетащите файл сюда</div>
-                    <div class="upload-or">или <span id="selectFileBtn" class="link">выберите файл</span></div>
-                    <div class="upload-hint">TXT, PDF, DOCX (до 10 MB)</div>
-                    <input type="file" id="fileInput" accept=".txt,.pdf,.docx" hidden>
-                    <button class="btn-outline" id="selectFileBtn2"><i class="fas fa-folder-open"></i> Выбрать файл</button>
-                </div>
-                <div id="fileInfo" class="file-info" style="display: none;">
-                    <span><i class="fas fa-file-alt"></i> <span id="fileName"></span> (<span id="fileSize"></span>)</span>
-                    <button id="removeFileBtn" class="icon-btn"><i class="fas fa-times"></i></button>
-                </div>
-                <div class="divider">или</div>
-                <div class="text-field">
-                    <textarea id="lectureText" rows="6" placeholder="Вставьте текст лекции здесь... (минимум 500 символов)"></textarea>
-                    <div class="counter"><span id="charCount">0</span> / 500 символов</div>
-                </div>
-                <button class="btn-primary" id="generateBtn" disabled><i class="fas fa-magic"></i> Сгенерировать вопросы</button>
+        <!-- RIGHT: Result -->
+        <div class="card" id="resultCard">
+          <div class="card-head">
+            <span class="card-title" id="resultTitle">Результат</span>
+            <div class="result-toolbar" id="resultToolbar" style="display:none">
+              <div class="search-wrap">
+                <i class="fas fa-magnifying-glass"></i>
+                <input type="text" id="searchInput" placeholder="Поиск…" />
+              </div>
+              <button class="icon-btn" id="copyAllBtn" title="Скопировать всё"><i class="fas fa-copy"></i></button>
+              <div class="dl-group">
+                <button class="icon-btn" id="dlTxt" title="TXT"><i class="fas fa-file-lines"></i></button>
+                <button class="icon-btn" id="dlDocx" title="DOCX"><i class="fas fa-file-word"></i></button>
+                <button class="icon-btn" id="dlPdf" title="PDF"><i class="fas fa-file-pdf"></i></button>
+              </div>
+              <button class="icon-btn danger" id="clearBtn" title="Очистить"><i class="fas fa-trash-can"></i></button>
             </div>
+          </div>
 
-            <!-- Правая колонка: вкладки Вопросы / Чат -->
-            <div class="card right-column-flex">
-                <div class="tabs">
-                    <button class="tab active" data-tab="questions"><i class="fas fa-clipboard-list"></i> Вопросы</button>
-                    <button class="tab" data-tab="chat"><i class="fas fa-comment-dots"></i> Чат с ИИ</button>
-                </div>
-
-                <!-- Панель Вопросы -->
-                <div class="tab-pane active" id="questionsPane">
-                    <div class="result-header">
-                        <h3><i class="fas fa-clipboard-list"></i> Результат</h3>
-                        <div class="action-buttons">
-                            <button id="copyResultBtn" class="icon-btn" title="Копировать"><i class="fas fa-copy"></i></button>
-                            <!-- Три отдельные кнопки вместо выпадающего меню -->
-                            <button id="downloadPdfBtn" class="icon-btn" title="Скачать PDF"><i class="fas fa-file-pdf"></i></button>
-                            <button id="downloadDocxBtn" class="icon-btn" title="Скачать DOCX"><i class="fas fa-file-word"></i></button>
-                            <button id="downloadTxtBtn" class="icon-btn" title="Скачать TXT"><i class="fas fa-file-alt"></i></button>
-                            <button id="clearResultBtn" class="icon-btn" title="Очистить"><i class="fas fa-trash-alt"></i></button>
-                        </div>
-                    </div>
-                    <div class="result-content" id="resultContent">
-                        <div class="placeholder"><i class="fas fa-arrow-left"></i><p>Сгенерируйте вопросы – они появятся здесь</p></div>
-                    </div>
-                </div>
-
-                <!-- Панель Чат -->
-                <div class="tab-pane" id="chatPane">
-                    <div class="chat-messages" id="chatMessages">
-                        <div class="message bot">
-                            <div class="avatar"><i class="fas fa-robot"></i></div>
-                            <div class="bubble">
-                                <div class="sender">Nova AI</div>
-                                <div class="text">Задайте любой вопрос по лекции или учебной теме.</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="chat-input-area">
-                        <input type="text" id="chatInput" placeholder="Напишите сообщение...">
-                        <button id="sendChatBtn" class="send-btn"><i class="fas fa-paper-plane"></i></button>
-                    </div>
-                </div>
+          <div class="result-area" id="resultArea">
+            <div class="empty-state">
+              <div class="empty-icon"><i class="fas fa-list-check"></i></div>
+              <p>Вопросы появятся здесь</p>
+              <span>Загрузите материал и нажмите «Сгенерировать»</span>
             </div>
+          </div>
         </div>
 
-        <footer class="footer">
-            Nova AI — генерация вопросов для самопроверки by Timm
-        </footer>
+      </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/docx@7.8.2/build/index.min.js"></script>
-    <script src="script.js"></script>
+    <!-- ── PAGE: CHAT ── -->
+    <div class="page" id="page-chat">
+      <div class="chat-wrap">
+        <div class="chat-msgs" id="chatMsgs">
+          <div class="chat-hello">
+            <div class="hello-avatar"><i class="fas fa-bolt"></i></div>
+            <div class="hello-body">
+              <strong>Привет! Я Nova AI</strong>
+              <p>Задавайте вопросы по лекции, попросите объяснить тему или составить план урока.</p>
+            </div>
+          </div>
+          <!-- Quick prompts -->
+          <div class="quick-prompts" id="quickPrompts">
+            <button class="qprompt" data-msg="Объясни, как составить хороший вопрос для проверки знаний">💡 Как составить хороший вопрос?</button>
+            <button class="qprompt" data-msg="Помоги составить план урока по теме «Алгоритмы»">📋 Составь план урока</button>
+            <button class="qprompt" data-msg="Что такое таксономия Блума и как её применять?">🎯 Таксономия Блума</button>
+            <button class="qprompt" data-msg="Как провести эффективное тестирование знаний студентов?">✅ Методы тестирования</button>
+          </div>
+        </div>
+        <div class="chat-foot">
+          <div class="chat-input-wrap">
+            <textarea id="chatInput" rows="1" placeholder="Напишите сообщение…"></textarea>
+            <button class="send-btn" id="sendBtn"><i class="fas fa-arrow-up"></i></button>
+          </div>
+          <div class="chat-meta">Enter — отправить · Shift+Enter — перенос строки</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PAGE: HISTORY ── -->
+    <div class="page" id="page-history">
+      <div class="history-wrap">
+        <div class="history-head">
+          <h2>История генераций</h2>
+          <button class="text-btn danger" id="clearHistoryBtn"><i class="fas fa-trash-can"></i> Очистить</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="empty-state">
+            <div class="empty-icon"><i class="fas fa-clock-rotate-left"></i></div>
+            <p>История пуста</p>
+            <span>Результаты генераций сохраняются автоматически</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@7.8.2/build/index.min.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
