@@ -1,395 +1,573 @@
-/* =============================================
-   NOVA AI — script.js (redesign)
-   ============================================= */
+/* ═══════════════════════════════════════════
+   NOVA AI — script.js
+   ═══════════════════════════════════════════ */
 
-const API_BASE_URL = 'http://127.0.0.1:5000';
+const API = 'http://127.0.0.1:5000';
 
-/* ---------- DOM Refs ---------- */
-const sidebar          = document.getElementById('sidebar');
-const sidebarOverlay   = document.getElementById('sidebarOverlay');
-const menuBtn          = document.getElementById('menuBtn');
-const sidebarClose     = document.getElementById('sidebarClose');
-const navItems         = document.querySelectorAll('.nav-item');
-const sections         = document.querySelectorAll('.section');
-const sectionTitle     = document.getElementById('sectionTitle');
+/* ─── State ─── */
+const state = {
+  questionCount : 5,
+  questionType  : 'open',
+  lastResult    : '',
+  currentFile   : null,
+};
 
-const uploadZone       = document.getElementById('uploadZone');
-const fileInput        = document.getElementById('fileInput');
-const selectFileBtn2   = document.getElementById('selectFileBtn2');
-const fileInfoDiv      = document.getElementById('fileInfo');
-const fileNameSpan     = document.getElementById('fileName');
-const fileSizeSpan     = document.getElementById('fileSize');
-const removeFileBtn    = document.getElementById('removeFileBtn');
+/* ─── DOM ─── */
+const $  = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
 
-const lectureText      = document.getElementById('lectureText');
-const charCountSpan    = document.getElementById('charCount');
-const charNeeded       = document.getElementById('charNeeded');
-const charHint         = document.getElementById('charHint');
-const generateBtn      = document.getElementById('generateBtn');
-const btnSpinner       = document.getElementById('btnSpinner');
+const sidebar       = $('sidebar');
+const overlay       = $('overlay');
+const burger        = $('burger');
+const themeBtn      = $('themeBtn');
+const topbarTheme   = $('topbarTheme');
+const themeIcon     = $('themeIcon');
+const topbarThemeIcon = $('topbarThemeIcon');
+const themeText     = $('themeText');
 
-const resultContent    = document.getElementById('resultContent');
-const resultActions    = document.getElementById('resultActions');
-const copyResultBtn    = document.getElementById('copyResultBtn');
-const clearResultBtn   = document.getElementById('clearResultBtn');
-const downloadPdfBtn   = document.getElementById('downloadPdfBtn');
-const downloadDocxBtn  = document.getElementById('downloadDocxBtn');
-const downloadTxtBtn   = document.getElementById('downloadTxtBtn');
-const toast            = document.getElementById('toast');
+const dropZone      = $('dropZone');
+const dropInner     = $('dropInner');
+const fileInput     = $('fileInput');
+const browseBtn     = $('browseBtn');
+const filePill      = $('filePill');
+const filePillName  = $('filePillName');
+const filePillSize  = $('filePillSize');
+const fileRemove    = $('fileRemove');
 
-const chatMessages     = document.getElementById('chatMessages');
-const chatInput        = document.getElementById('chatInput');
-const sendChatBtn      = document.getElementById('sendChatBtn');
+const lectureText   = $('lectureText');
+const charFill      = $('charFill');
+const charLabel     = $('charLabel');
+const wordStats     = $('wordStats');
 
-const themeToggleBtn        = document.getElementById('themeToggleBtn');
-const themeToggleBtnMobile  = document.getElementById('themeToggleBtnMobile');
-const themeIcon             = document.getElementById('themeIcon');
-const themeIconMobile       = document.getElementById('themeIconMobile');
-const themeLabel            = document.getElementById('themeLabel');
+const countCtrl     = $('countCtrl');
+const typeCtrl      = $('typeCtrl');
 
-let currentFile    = null;
-let lastResultText = '';
+const generateBtn   = $('generateBtn');
+const genIcon       = $('genIcon');
+const genLabel      = $('genLabel');
 
-/* ============================================
+const resultArea    = $('resultArea');
+const resultTitle   = $('resultTitle');
+const resultToolbar = $('resultToolbar');
+const searchInput   = $('searchInput');
+const copyAllBtn    = $('copyAllBtn');
+const clearBtn      = $('clearBtn');
+const dlTxt         = $('dlTxt');
+const dlDocx        = $('dlDocx');
+const dlPdf         = $('dlPdf');
+
+const chatMsgs      = $('chatMsgs');
+const chatInput     = $('chatInput');
+const sendBtn       = $('sendBtn');
+const quickPrompts  = $('quickPrompts');
+
+const historyList   = $('historyList');
+const clearHistoryBtn = $('clearHistoryBtn');
+
+const toastEl       = $('toast');
+
+
+/* ═══════════════════════════════════════════
    THEME
-   ============================================ */
-function applyTheme(dark) {
-    document.body.classList.toggle('dark', dark);
-    localStorage.setItem('nova-theme', dark ? 'dark' : 'light');
-    const icon  = dark ? 'fa-sun'  : 'fa-moon';
-    const label = dark ? 'Светлая тема' : 'Тёмная тема';
-    if (themeIcon)        themeIcon.className        = `fas ${icon}`;
-    if (themeIconMobile)  themeIconMobile.className  = `fas ${icon}`;
-    if (themeLabel)       themeLabel.textContent      = label;
+   ═══════════════════════════════════════════ */
+function setTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  localStorage.setItem('nova-theme', dark ? 'dark' : 'light');
+  const icon  = dark ? 'fa-sun'  : 'fa-moon';
+  const label = dark ? 'Светлая тема' : 'Тёмная тема';
+  themeIcon.className         = `fas ${icon}`;
+  topbarThemeIcon.className   = `fas ${icon}`;
+  if (themeText) themeText.textContent = label;
 }
-applyTheme(localStorage.getItem('nova-theme') === 'dark');
-themeToggleBtn?.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
-themeToggleBtnMobile?.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
+function toggleTheme() {
+  setTheme(document.documentElement.dataset.theme !== 'dark');
+}
+setTheme(localStorage.getItem('nova-theme') === 'dark');
+themeBtn.addEventListener('click', toggleTheme);
+topbarTheme.addEventListener('click', toggleTheme);
 
-/* ============================================
-   SIDEBAR
-   ============================================ */
-function openSidebar() {
-    sidebar.classList.add('open');
-    sidebarOverlay.classList.add('show');
-}
+/* ═══════════════════════════════════════════
+   SIDEBAR / NAVIGATION
+   ═══════════════════════════════════════════ */
+burger.addEventListener('click', () => {
+  sidebar.classList.add('open');
+  overlay.classList.add('show');
+});
+overlay.addEventListener('click', closeSidebar);
 function closeSidebar() {
-    sidebar.classList.remove('open');
-    sidebarOverlay.classList.remove('show');
-}
-menuBtn?.addEventListener('click', openSidebar);
-sidebarClose?.addEventListener('click', closeSidebar);
-sidebarOverlay?.addEventListener('click', closeSidebar);
-
-/* ============================================
-   NAVIGATION
-   ============================================ */
-const sectionNames = { generate: 'Генерация вопросов', chat: 'Чат с ИИ' };
-
-navItems.forEach(item => {
-    item.addEventListener('click', () => {
-        const id = item.dataset.section;
-        navItems.forEach(n => n.classList.remove('active'));
-        sections.forEach(s => s.classList.remove('active'));
-        item.classList.add('active');
-        document.getElementById(`section-${id}`)?.classList.add('active');
-        if (sectionTitle) sectionTitle.textContent = sectionNames[id] || '';
-        closeSidebar();
-    });
-});
-
-/* ============================================
-   FILE UPLOAD
-   ============================================ */
-function triggerFile() { fileInput?.click(); }
-selectFileBtn2?.addEventListener('click', triggerFile);
-
-uploadZone?.addEventListener('click', (e) => {
-    if (e.target.closest('.btn-ghost')) return;
-    triggerFile();
-});
-
-uploadZone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    uploadZone.classList.add('drag-over');
-});
-uploadZone?.addEventListener('dragleave', () => {
-    uploadZone.classList.remove('drag-over');
-});
-uploadZone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    uploadZone.classList.remove('drag-over');
-    const file = e.dataTransfer.files[0];
-    if (file) await processFile(file);
-});
-
-fileInput?.addEventListener('change', async (e) => {
-    if (e.target.files[0]) await processFile(e.target.files[0]);
-});
-
-async function processFile(file) {
-    if (file.size > 10 * 1024 * 1024) {
-        showToast('Файл слишком большой (макс. 10 MB)', true);
-        return;
-    }
-    currentFile = file;
-    fileNameSpan.textContent = file.name;
-    fileSizeSpan.textContent = formatBytes(file.size);
-    fileInfoDiv.style.display = 'flex';
-
-    const formData = new FormData();
-    formData.append('file', file);
-    try {
-        const res  = await fetch(`${API_BASE_URL}/upload`, { method: 'POST', body: formData });
-        const data = await res.json();
-        if (data.text) {
-            lectureText.value = data.text;
-            updateCharCounter();
-        } else {
-            showToast('Ошибка чтения файла: ' + (data.error || 'неизвестно'), true);
-        }
-    } catch {
-        showToast('Нет связи с сервером', true);
-    }
+  sidebar.classList.remove('open');
+  overlay.classList.remove('show');
 }
 
-removeFileBtn?.addEventListener('click', () => {
-    currentFile       = null;
-    fileInfoDiv.style.display = 'none';
-    if (fileInput) fileInput.value = '';
+const pageNames = { generate: 'Генерация вопросов', chat: 'Чат с ИИ', history: 'История' };
+
+$$('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.page;
+    $$('.nav-btn').forEach(b => b.classList.remove('active'));
+    $$('.page').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    $(`page-${id}`)?.classList.add('active');
+    $('pageTitle').textContent = pageNames[id] || '';
+    if (id === 'history') renderHistory();
+    closeSidebar();
+  });
 });
 
-function formatBytes(b) {
-    if (b < 1024)       return b + ' B';
-    if (b < 1024*1024)  return (b/1024).toFixed(1) + ' KB';
-    return (b/(1024*1024)).toFixed(1) + ' MB';
-}
-
-/* ============================================
-   CHAR COUNTER
-   ============================================ */
-function updateCharCounter() {
-    const len    = lectureText.value.length;
-    const needed = Math.max(0, 500 - len);
-    charCountSpan.textContent = len;
-    if (charNeeded) charNeeded.textContent = needed;
-
-    const ready = len >= 500;
-    generateBtn.disabled = !ready;
-
-    charCountSpan.parentElement.classList.toggle('ready', ready);
-    if (charHint) {
-        charHint.innerHTML = ready
-            ? '<span style="color:#10b981;font-weight:600">✓ Готово к генерации</span>'
-            : `Нужно ещё <b>${needed}</b> символов`;
-    }
-}
-lectureText?.addEventListener('input', updateCharCounter);
-updateCharCounter();
-
-/* ============================================
-   GENERATE
-   ============================================ */
-generateBtn?.addEventListener('click', async () => {
-    const text = lectureText.value.trim();
-    if (text.length < 500) { showToast('Минимум 500 символов', true); return; }
-
-    generateBtn.disabled = true;
-    if (btnSpinner) btnSpinner.style.display = 'flex';
-
-    resultActions.style.visibility = 'hidden';
-    resultContent.innerHTML = `
-        <div class="loading-state">
-            <div class="loading-ring"></div>
-            <p class="loading-text">Генерирую вопросы…</p>
-        </div>`;
-
-    try {
-        const res  = await fetch(`${API_BASE_URL}/generate`, {
-            method : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body   : JSON.stringify({ text })
-        });
-        const data = await res.json();
-        if (data.result) {
-            lastResultText = data.result;
-            renderResult(data.result);
-            resultActions.style.visibility = 'visible';
-        } else {
-            resultContent.innerHTML = `<div class="empty-state"><p class="empty-title">Ошибка</p><p class="empty-hint">${escapeHtml(data.error || 'Неизвестная ошибка')}</p></div>`;
-        }
-    } catch {
-        resultContent.innerHTML = `<div class="empty-state"><p class="empty-title">Нет связи</p><p class="empty-hint">Проверьте соединение с сервером</p></div>`;
-    } finally {
-        generateBtn.disabled = lectureText.value.length < 500;
-        if (btnSpinner) btnSpinner.style.display = 'none';
-    }
-});
-
-function renderResult(text) {
-    const lines   = text.split('\n').filter(l => l.trim());
-    let   html    = '<div style="padding:20px;display:flex;flex-direction:column;gap:8px;">';
-    let   qIndex  = 0;
-
-    lines.forEach(line => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        qIndex++;
-        html += `
-            <div class="question-item" style="animation-delay:${(qIndex-1)*0.04}s">
-                <div class="q-num">Вопрос ${qIndex}</div>
-                <div>${escapeHtml(trimmed)}</div>
-            </div>`;
-    });
-    html += '</div>';
-    resultContent.innerHTML = html;
-}
-
-/* ============================================
-   RESULT ACTIONS
-   ============================================ */
-copyResultBtn?.addEventListener('click', () => {
-    if (!lastResultText) return;
-    navigator.clipboard.writeText(lastResultText).then(() => showToast('Скопировано в буфер!'));
-});
-
-clearResultBtn?.addEventListener('click', () => {
-    lastResultText = '';
-    resultActions.style.visibility = 'hidden';
-    resultContent.innerHTML = `
-        <div class="empty-state" id="emptyState">
-            <div class="empty-icon"><i class="fas fa-list-check"></i></div>
-            <p class="empty-title">Вопросы появятся здесь</p>
-            <p class="empty-hint">Загрузите лекцию и нажмите «Сгенерировать»</p>
-        </div>`;
-});
-
-downloadTxtBtn?.addEventListener('click', () => {
-    if (!lastResultText) { showToast('Нет результата', true); return; }
-    const blob = new Blob([lastResultText], { type: 'text/plain;charset=utf-8' });
-    saveAs(blob, 'nova_questions.txt');
-    showToast('TXT сохранён');
-});
-
-downloadPdfBtn?.addEventListener('click', () => {
-    if (!lastResultText) { showToast('Нет результата', true); return; }
-    const { jsPDF } = window.jspdf;
-    const doc   = new jsPDF();
-    const lines = doc.splitTextToSize(lastResultText, 170);
-    doc.text(lines, 15, 15);
-    doc.save('nova_questions.pdf');
-    showToast('PDF сохранён');
-});
-
-downloadDocxBtn?.addEventListener('click', async () => {
-    if (!lastResultText) { showToast('Нет результата', true); return; }
-    const { Document, Packer, Paragraph, TextRun } = window.docx;
-    const doc  = new Document({
-        sections: [{ children: [new Paragraph({ children: [new TextRun(lastResultText)] })] }]
-    });
-    const blob = await Packer.toBlob(doc);
-    saveAs(blob, 'nova_questions.docx');
-    showToast('DOCX сохранён');
-});
-
-/* ============================================
-   CHAT
-   ============================================ */
-sendChatBtn?.addEventListener('click', sendMessage);
-chatInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
-    }
-});
-
-// Auto-resize textarea
-chatInput?.addEventListener('input', () => {
-    chatInput.style.height = 'auto';
-    chatInput.style.height = chatInput.scrollHeight + 'px';
-});
-
-async function sendMessage() {
-    const msg = chatInput.value.trim();
-    if (!msg) return;
-    appendMessage('user', msg);
-    chatInput.value = '';
-    chatInput.style.height = 'auto';
-
-    const typingId = showTyping();
-    try {
-        const res  = await fetch(`${API_BASE_URL}/chat`, {
-            method : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body   : JSON.stringify({ message: msg })
-        });
-        const data = await res.json();
-        removeTyping(typingId);
-        appendMessage('bot', data.result || ('Ошибка: ' + (data.error || 'неизвестно')));
-    } catch {
-        removeTyping(typingId);
-        appendMessage('bot', 'Ошибка соединения с сервером.');
-    }
-}
-
-function appendMessage(role, text) {
-    const isUser  = role === 'user';
-    const now     = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-    const wrapper = document.createElement('div');
-    wrapper.className = `message ${role}`;
-
-    wrapper.innerHTML = `
-        <div class="msg-avatar">
-            <i class="fas fa-${isUser ? 'user' : 'robot'}"></i>
-        </div>
-        <div>
-            <div class="msg-bubble">${escapeHtml(text).replace(/\n/g, '<br>')}</div>
-            <div class="msg-time">${now}</div>
-        </div>`;
-
-    chatMessages.appendChild(wrapper);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-}
-
-function showTyping() {
-    const id      = 'typing-' + Date.now();
-    const wrapper = document.createElement('div');
-    wrapper.className = 'message bot';
-    wrapper.id        = id;
-    wrapper.innerHTML = `
-        <div class="msg-avatar"><i class="fas fa-robot"></i></div>
-        <div>
-            <div class="msg-bubble">
-                <div class="typing-dots">
-                    <span></span><span></span><span></span>
-                </div>
-            </div>
-        </div>`;
-    chatMessages.appendChild(wrapper);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-    return id;
-}
-
-function removeTyping(id) {
-    document.getElementById(id)?.remove();
-}
-
-/* ============================================
-   HELPERS
-   ============================================ */
-function escapeHtml(str) {
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
-
+/* ═══════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════ */
 let toastTimer;
-function showToast(msg, isError = false) {
-    toast.textContent = msg;
-    toast.style.background = isError ? '#ef4444' : '#1e2333';
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+function toast(msg, type = 'default') {
+  toastEl.textContent = msg;
+  toastEl.style.background = type === 'error' ? '#e5484d'
+                           : type === 'ok'    ? '#30a46c'
+                           : '';
+  toastEl.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2600);
+}
+
+/* ═══════════════════════════════════════════
+   FILE UPLOAD
+   ═══════════════════════════════════════════ */
+browseBtn.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('click', e => {
+  if (!e.target.closest('#filePill') && !e.target.closest('#browseBtn')) fileInput.click();
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropZone.classList.add('over');
+});
+['dragleave', 'dragend'].forEach(ev =>
+  dropZone.addEventListener(ev, () => dropZone.classList.remove('over'))
+);
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+
+fileRemove.addEventListener('click', e => {
+  e.stopPropagation();
+  state.currentFile = null;
+  fileInput.value   = '';
+  filePill.style.display  = 'none';
+  dropInner.style.display = '';
+  lectureText.value       = '';
+  updateTextStats();
+});
+
+async function handleFile(file) {
+  if (file.size > 10 * 1024 * 1024) { toast('Файл слишком большой — макс. 10 МБ', 'error'); return; }
+  const allowed = ['.txt', '.pdf', '.docx'];
+  const ext = '.' + file.name.split('.').pop().toLowerCase();
+  if (!allowed.includes(ext)) { toast('Поддерживаются только TXT, PDF, DOCX', 'error'); return; }
+
+  state.currentFile = file;
+  filePillName.textContent = file.name;
+  filePillSize.textContent = fmtBytes(file.size);
+  filePill.style.display  = 'flex';
+  dropInner.style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res  = await fetch(`${API}/upload`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.text) { lectureText.value = data.text; updateTextStats(); toast('Файл загружен', 'ok'); }
+    else toast('Не удалось прочитать файл', 'error');
+  } catch {
+    toast('Нет связи с сервером', 'error');
+  }
+}
+
+function fmtBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+
+/* ═══════════════════════════════════════════
+   TEXT STATS (chars / words / progress bar)
+   ═══════════════════════════════════════════ */
+function updateTextStats() {
+  const txt   = lectureText.value;
+  const chars = txt.length;
+  const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+  const pct   = Math.min(100, (chars / 500) * 100);
+
+  charFill.style.width = pct + '%';
+  charFill.classList.toggle('full', chars >= 500);
+  charLabel.textContent = chars >= 500 ? `${chars} симв. ✓` : `${chars} / 500`;
+  wordStats.textContent = `${words} сл. · ${chars} симв.`;
+  generateBtn.disabled  = chars < 500;
+}
+
+lectureText.addEventListener('input', updateTextStats);
+updateTextStats();
+
+/* ═══════════════════════════════════════════
+   SETTINGS — segment controls
+   ═══════════════════════════════════════════ */
+function initSeg(ctrl, key) {
+  ctrl.querySelectorAll('.seg').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ctrl.querySelectorAll('.seg').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state[key] = btn.dataset.val;
+    });
+  });
+}
+initSeg(countCtrl, 'questionCount');
+initSeg(typeCtrl,  'questionType');
+
+/* ═══════════════════════════════════════════
+   GENERATE
+   ═══════════════════════════════════════════ */
+generateBtn.addEventListener('click', generate);
+
+async function generate() {
+  const text = lectureText.value.trim();
+  if (text.length < 500) { toast('Нужно минимум 500 символов', 'error'); return; }
+
+  /* UI: loading */
+  generateBtn.disabled   = true;
+  genIcon.className      = 'fas fa-circle-notch fa-spin';
+  genLabel.textContent   = 'Генерирую…';
+  resultToolbar.style.display = 'none';
+  resultTitle.textContent = 'Генерация…';
+  resultArea.innerHTML   = `<div class="load-state"><div class="spinner"></div><p class="load-text">Создаю вопросы…</p></div>`;
+
+  const typeLabel = { open: 'открытые', test: 'тестовые', mix: 'смешанные' };
+  const prompt    = `${text}\n\n---\nСоставь ${state.questionCount} ${typeLabel[state.questionType]} вопросов по тексту выше.`;
+
+  try {
+    const res  = await fetch(`${API}/generate`, {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ text: prompt }),
+    });
+    const data = await res.json();
+
+    if (data.result) {
+      state.lastResult = data.result;
+      renderQuestions(data.result);
+      resultToolbar.style.display = '';
+      resultTitle.textContent     = 'Результат';
+      saveToHistory(data.result, text.slice(0, 120));
+      toast(`Готово — ${countLines(data.result)} вопросов`, 'ok');
+    } else {
+      showError(data.error || 'Неизвестная ошибка');
+    }
+  } catch {
+    showError('Нет соединения с сервером');
+  } finally {
+    generateBtn.disabled  = lectureText.value.length < 500;
+    genIcon.className     = 'fas fa-wand-sparkles';
+    genLabel.textContent  = 'Сгенерировать';
+  }
+}
+
+function showError(msg) {
+  resultTitle.textContent = 'Ошибка';
+  resultArea.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon" style="background:var(--red-bg);color:var(--red)"><i class="fas fa-circle-exclamation"></i></div>
+      <p>${esc(msg)}</p>
+      <span>Проверьте соединение и попробуйте снова</span>
+    </div>`;
+}
+
+function countLines(txt) {
+  return txt.split('\n').filter(l => l.trim()).length;
+}
+
+
+/* ═══════════════════════════════════════════
+   RENDER QUESTIONS
+   ═══════════════════════════════════════════ */
+function renderQuestions(text, container) {
+  const target = container || resultArea;
+  const lines  = text.split('\n').filter(l => l.trim());
+  const list   = document.createElement('div');
+  list.className = 'q-list';
+
+  lines.forEach((line, i) => {
+    const item = document.createElement('div');
+    item.className  = 'q-item';
+    item.dataset.text = line.trim();
+    item.innerHTML  = `
+      <div class="q-num">${i + 1}</div>
+      <div class="q-text">${esc(line.trim())}</div>
+      <button class="q-copy" title="Копировать вопрос"><i class="fas fa-copy"></i></button>`;
+    item.style.animationDelay = `${i * 0.04}s`;
+
+    item.querySelector('.q-copy').addEventListener('click', e => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(line.trim())
+        .then(() => toast('Вопрос скопирован', 'ok'));
+    });
+
+    list.appendChild(item);
+  });
+
+  target.innerHTML = '';
+  target.appendChild(list);
+}
+
+/* ═══════════════════════════════════════════
+   SEARCH FILTER
+   ═══════════════════════════════════════════ */
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  resultArea.querySelectorAll('.q-item').forEach(item => {
+    const match = item.dataset.text.toLowerCase().includes(q);
+    item.classList.toggle('hidden', !match);
+  });
+});
+
+/* ═══════════════════════════════════════════
+   RESULT ACTIONS
+   ═══════════════════════════════════════════ */
+copyAllBtn.addEventListener('click', () => {
+  if (!state.lastResult) return;
+  navigator.clipboard.writeText(state.lastResult)
+    .then(() => toast('Всё скопировано', 'ok'));
+});
+
+clearBtn.addEventListener('click', () => {
+  state.lastResult            = '';
+  resultTitle.textContent     = 'Результат';
+  resultToolbar.style.display = 'none';
+  searchInput.value           = '';
+  resultArea.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon"><i class="fas fa-list-check"></i></div>
+      <p>Вопросы появятся здесь</p>
+      <span>Загрузите материал и нажмите «Сгенерировать»</span>
+    </div>`;
+});
+
+dlTxt.addEventListener('click', () => {
+  if (!state.lastResult) { toast('Нет данных', 'error'); return; }
+  saveAs(new Blob([state.lastResult], { type: 'text/plain;charset=utf-8' }), 'nova_questions.txt');
+  toast('TXT сохранён', 'ok');
+});
+
+dlPdf.addEventListener('click', () => {
+  if (!state.lastResult) { toast('Нет данных', 'error'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc   = new jsPDF();
+  const lines = doc.splitTextToSize(state.lastResult, 170);
+  let y = 15;
+  lines.forEach(line => {
+    if (y > 275) { doc.addPage(); y = 15; }
+    doc.text(line, 15, y);
+    y += 7;
+  });
+  doc.save('nova_questions.pdf');
+  toast('PDF сохранён', 'ok');
+});
+
+dlDocx.addEventListener('click', async () => {
+  if (!state.lastResult) { toast('Нет данных', 'error'); return; }
+  const { Document, Packer, Paragraph, TextRun } = window.docx;
+  const paras = state.lastResult.split('\n').filter(l => l.trim()).map(line =>
+    new Paragraph({ children: [new TextRun(line.trim())] })
+  );
+  const doc  = new Document({ sections: [{ children: paras }] });
+  const blob = await Packer.toBlob(doc);
+  saveAs(blob, 'nova_questions.docx');
+  toast('DOCX сохранён', 'ok');
+});
+
+
+/* ═══════════════════════════════════════════
+   HISTORY (localStorage)
+   ═══════════════════════════════════════════ */
+const HIST_KEY = 'nova-history';
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HIST_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveToHistory(result, preview) {
+  const hist = getHistory();
+  hist.unshift({
+    id      : Date.now(),
+    date    : new Date().toLocaleString('ru', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }),
+    count   : countLines(result),
+    preview : preview,
+    result  : result,
+  });
+  localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0, 30))); // макс. 30
+}
+
+function renderHistory() {
+  const hist = getHistory();
+  if (!hist.length) {
+    historyList.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon"><i class="fas fa-clock-rotate-left"></i></div>
+        <p>История пуста</p>
+        <span>Результаты генераций сохраняются автоматически</span>
+      </div>`;
+    return;
+  }
+
+  historyList.innerHTML = '';
+  hist.forEach(item => {
+    const el = document.createElement('div');
+    el.className  = 'hist-item';
+    el.innerHTML  = `
+      <div class="hist-meta">
+        <span class="hist-date"><i class="fas fa-clock" style="margin-right:5px;opacity:.5"></i>${item.date}</span>
+        <span class="hist-badge">${item.count} вопросов</span>
+      </div>
+      <div class="hist-preview">${esc(item.preview)}…</div>
+      <div class="hist-actions">
+        <button class="hist-btn view-btn" data-id="${item.id}"><i class="fas fa-eye"></i> Посмотреть</button>
+        <button class="hist-btn copy-btn" data-id="${item.id}"><i class="fas fa-copy"></i> Копировать</button>
+        <button class="hist-btn del del-btn" data-id="${item.id}"><i class="fas fa-trash-can"></i> Удалить</button>
+      </div>`;
+
+    el.querySelector('.view-btn').addEventListener('click', () => {
+      /* переключиться на generate и показать результат */
+      $$('.nav-btn').forEach(b => b.classList.remove('active'));
+      $$('.page').forEach(p => p.classList.remove('active'));
+      document.querySelector('.nav-btn[data-page="generate"]').classList.add('active');
+      $('page-generate').classList.add('active');
+      $('pageTitle').textContent = pageNames.generate;
+      state.lastResult = item.result;
+      renderQuestions(item.result);
+      resultToolbar.style.display = '';
+      resultTitle.textContent     = 'Результат';
+      closeSidebar();
+    });
+
+    el.querySelector('.copy-btn').addEventListener('click', () => {
+      navigator.clipboard.writeText(item.result)
+        .then(() => toast('Скопировано', 'ok'));
+    });
+
+    el.querySelector('.del-btn').addEventListener('click', () => {
+      const updated = getHistory().filter(h => h.id !== item.id);
+      localStorage.setItem(HIST_KEY, JSON.stringify(updated));
+      el.style.animation = 'fadeUp .2s ease reverse';
+      setTimeout(() => { el.remove(); if (!historyList.children.length) renderHistory(); }, 180);
+      toast('Запись удалена');
+    });
+
+    historyList.appendChild(el);
+  });
+}
+
+clearHistoryBtn.addEventListener('click', () => {
+  localStorage.removeItem(HIST_KEY);
+  renderHistory();
+  toast('История очищена');
+});
+
+
+/* ═══════════════════════════════════════════
+   CHAT
+   ═══════════════════════════════════════════ */
+
+/* Quick prompts */
+quickPrompts?.querySelectorAll('.qprompt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    chatInput.value = btn.dataset.msg;
+    autoResizeChat();
+    chatInput.focus();
+    quickPrompts.style.display = 'none';
+  });
+});
+
+sendBtn.addEventListener('click', sendChat);
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+chatInput.addEventListener('input', autoResizeChat);
+
+function autoResizeChat() {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 110) + 'px';
+}
+
+async function sendChat() {
+  const msg = chatInput.value.trim();
+  if (!msg) return;
+
+  quickPrompts && (quickPrompts.style.display = 'none');
+  addMsg('user', msg);
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+
+  const typingId = addTyping();
+  try {
+    const res  = await fetch(`${API}/chat`, {
+      method : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body   : JSON.stringify({ message: msg }),
+    });
+    const data = await res.json();
+    removeTyping(typingId);
+    addMsg('bot', data.result || ('Ошибка: ' + (data.error || 'неизвестно')));
+  } catch {
+    removeTyping(typingId);
+    addMsg('bot', 'Нет соединения с сервером. Проверьте, что бэкенд запущен.');
+  }
+}
+
+function addMsg(role, text) {
+  const isUser = role === 'user';
+  const time   = new Date().toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
+  const wrap   = document.createElement('div');
+  wrap.className = `msg ${role}`;
+  wrap.innerHTML = `
+    <div class="msg-av"><i class="fas fa-${isUser ? 'user' : 'bolt'}"></i></div>
+    <div class="msg-body">
+      <div class="msg-bubble">${esc(text).replace(/\n/g, '<br>')}</div>
+      <div class="msg-time">${time}</div>
+    </div>`;
+  chatMsgs.appendChild(wrap);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+}
+
+function addTyping() {
+  const id   = 'typing-' + Date.now();
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot'; wrap.id = id;
+  wrap.innerHTML = `
+    <div class="msg-av"><i class="fas fa-bolt"></i></div>
+    <div class="msg-body">
+      <div class="msg-bubble">
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      </div>
+    </div>`;
+  chatMsgs.appendChild(wrap);
+  chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) { document.getElementById(id)?.remove(); }
+
+/* ═══════════════════════════════════════════
+   UTILS
+   ═══════════════════════════════════════════ */
+function esc(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
